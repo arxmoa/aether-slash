@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AETHER SLASH">
+  <meta name="theme-color" content="#07090f">
+  <title>AETHER SLASH</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="AETHER SLASH 게임 화면"></canvas>
+
+  <!-- Minimal In-Game HUD -->
+  <div id="hud" class="hud" hidden>
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-score-block">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-score">0</span>
+        </div>
+        <div id="hud-shields" class="hud-shields" aria-label="방어막"></div>
+      </div>
+
+      <div class="hud-center">
+        <span id="hud-wave" class="wave-badge">WAVE 1</span>
+        <div id="hud-combo" class="combo-pill" hidden>x2</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="mute-btn" class="hud-btn" type="button" aria-label="사운드 전환">SFX</button>
+        <button id="pause-btn" class="hud-btn" type="button" aria-label="일시정지">II</button>
+      </div>
+    </div>
+
+    <div id="boss-bar" class="boss-bar" hidden>
+      <div class="boss-bar-head">
+        <span class="boss-name">APEX WARDEN</span>
+        <span id="boss-phase" class="boss-phase">PHASE I</span>
+      </div>
+      <div class="boss-track">
+        <div id="boss-fill" class="boss-fill"></div>
+      </div>
+    </div>
+
+    <div id="overdrive-bar" class="overdrive-bar">
+      <div id="overdrive-fill" class="overdrive-fill"></div>
+      <span id="overdrive-label" class="overdrive-label">OVERDRIVE</span>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="card title-card">
+      <div class="eyebrow">BULLET-TIME ARCADE ROGUELITE</div>
+      <h1 class="game-title">AETHER<br><span>SLASH</span></h1>
+      <p class="subtitle">한 손으로 시간을 멈추고, 벽을 타며 베어 넘겨라.</p>
+
+      <div class="best-strip">
+        <div class="stat-box">
+          <span class="stat-label">BEST SCORE</span>
+          <strong id="title-best-score">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">BEST WAVE</span>
+          <strong id="title-best-wave">0</strong>
+        </div>
+      </div>
+
+      <button id="start-btn" class="cta-btn" type="button">PLAY</button>
+
+      <div class="quick-toggles">
+        <button id="aim-mode-btn" class="pill-btn" type="button">조준: 당기기 (슬링샷)</button>
+        <button id="title-mute-btn" class="pill-btn" type="button">사운드: ON</button>
+      </div>
+
+      <div class="howto">
+        <span>홀드 &amp; 드래그: 슬로우 모션 조준</span>
+        <span>떼기: 고속 슬래시 &amp; 탄막 절단</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wave Upgrade Overlay -->
+  <div id="upgrade-overlay" class="overlay" hidden>
+    <div class="card upgrade-card">
+      <div class="eyebrow" id="upgrade-eyebrow">WAVE 1 CLEAR</div>
+      <h2 class="overlay-title">모듈 선택</h2>
+      <div id="upgrade-list" class="upgrade-list"></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay" hidden>
+    <div class="card compact-card">
+      <div class="eyebrow">PAUSED</div>
+      <h2 class="overlay-title">일시정지</h2>
+      <div class="stack-actions">
+        <button id="resume-btn" class="cta-btn" type="button">계속하기</button>
+        <button id="pause-aim-btn" class="pill-btn full" type="button">조준: 당기기 (슬링샷)</button>
+        <button id="pause-mute-btn" class="pill-btn full" type="button">사운드: ON</button>
+        <button id="restart-from-pause-btn" class="ghost-btn" type="button">처음부터 다시</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay" hidden>
+    <div class="card gameover-card">
+      <div class="eyebrow" id="gameover-eyebrow">SIGNAL LOST</div>
+      <h2 class="overlay-title">GAME OVER</h2>
+
+      <div class="result-score-wrap">
+        <span class="stat-label">FINAL SCORE</span>
+        <div id="final-score" class="final-score">0</div>
+        <span id="new-best-badge" class="new-best-badge" hidden>NEW RECORD</span>
+      </div>
+
+      <div class="result-grid">
+        <div class="stat-box">
+          <span class="stat-label">WAVE</span>
+          <strong id="final-wave">1</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">MAX COMBO</span>
+          <strong id="final-combo">x1</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">SLICES</span>
+          <strong id="final-kills">0</strong>
+        </div>
+      </div>
+
+      <div id="final-build" class="build-chips"></div>
+
+      <button id="retry-btn" class="cta-btn" type="button">다시 도전</button>
+      <button id="home-btn" class="ghost-btn" type="button">타이틀로</button>
+    </div>
+  </div>
+
+  <script src="./audio.js" defer></script>
+  <script src="./upgrades.js" defer></script>
+  <script src="./game.js" defer></script>
+</body>
+</html>

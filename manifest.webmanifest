@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "AETHER SLASH",
+  "short_name": "AETHER SLASH",
+  "description": "원터치 불릿타임 대시 슬래시 로그라이트",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07090f",
+  "theme_color": "#07090f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
