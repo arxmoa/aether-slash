@@ -1,10 +1,12 @@
-const CACHE_NAME = 'aether-slash-v1';
+const CACHE_NAME = 'aether-slash-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './audio.js',
   './upgrades.js',
+  './pwa.js',
+  './share.js',
   './game.js',
   './manifest.webmanifest',
   './icon.svg',
@@ -14,7 +16,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -24,6 +25,12 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -42,9 +49,11 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const cached = await caches.match(req);
+        const cached = await caches.match(req, { ignoreSearch: req.mode === 'navigate' });
         if (cached) return cached;
-        if (req.mode === 'navigate') return caches.match('./index.html');
+        if (req.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
         return Response.error();
       })
   );

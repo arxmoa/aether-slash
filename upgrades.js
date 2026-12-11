@@ -91,11 +91,11 @@
     return UPGRADES.find((u) => u.id === id) || null;
   }
 
-  function pickChoices(levels, count = 3) {
+  function pickChoices(levels, count = 3, rng = Math.random) {
     const pool = UPGRADES.filter((u) => (levels[u.id] || 0) < u.maxLv);
     const shuffled = [...pool];
     for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rng() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     const picked = shuffled.slice(0, count);

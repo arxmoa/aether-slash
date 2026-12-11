@@ -1,6 +1,6 @@
 :root {
   --bg: #07090f;
-  --panel: rgba(13, 18, 30, 0.86);
+  --panel: rgba(13, 18, 30, 0.88);
   --panel-border: rgba(148, 163, 184, 0.2);
   --text: #f1f5f9;
   --muted: #94a3b8;
@@ -113,7 +113,7 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .wave-badge {
@@ -125,6 +125,21 @@ html, body {
   background: rgba(15, 23, 42, 0.75);
   border: 1px solid rgba(34, 211, 238, 0.32);
   color: #cffafe;
+}
+
+.seed-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(244, 114, 182, 0.14);
+  border: 1px solid rgba(244, 114, 182, 0.42);
+  color: #fbcfe8;
+}
+
+.seed-pill[hidden] {
+  display: none;
 }
 
 .combo-pill {
@@ -175,7 +190,7 @@ html, body {
 /* Boss bar */
 .boss-bar {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
   left: 50%;
   transform: translateX(-50%);
   width: min(320px, calc(100vw - 44px));
@@ -271,10 +286,11 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
-  background: rgba(5, 7, 13, 0.58);
+  padding: max(18px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom));
+  background: rgba(5, 7, 13, 0.6);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  overflow-y: auto;
 }
 
 .overlay[hidden] {
@@ -282,11 +298,11 @@ html, body {
 }
 
 .card {
-  width: min(390px, 100%);
+  width: min(392px, 100%);
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 22px;
-  padding: 24px 20px;
+  padding: 22px 18px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   text-align: center;
   animation: cardIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
@@ -313,7 +329,7 @@ html, body {
 
 .game-title {
   margin: 0;
-  font-size: 42px;
+  font-size: 40px;
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.04em;
@@ -328,30 +344,77 @@ html, body {
 }
 
 .subtitle {
-  margin: 12px 0 18px;
+  margin: 10px 0 16px;
   font-size: 13.5px;
   color: var(--muted);
 }
 
 .overlay-title {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+/* Challenge Banner on Title */
+.challenge-banner {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(244, 114, 182, 0.12);
+  border: 1px solid rgba(244, 114, 182, 0.42);
+  text-align: left;
+}
+
+.challenge-banner[hidden] {
+  display: none;
+}
+
+.challenge-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.challenge-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--magenta);
+}
+
+.link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 2px;
+  text-decoration: underline;
+}
+
+.challenge-banner-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fdf2f8;
 }
 
 .best-strip {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .result-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin: 14px 0;
+  margin: 12px 0;
 }
 
 .stat-box {
@@ -382,14 +445,14 @@ html, body {
   appearance: none;
   border: none;
   border-radius: 14px;
-  padding: 15px 18px;
+  padding: 14px 18px;
   font: inherit;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   letter-spacing: 0.1em;
   color: #061019;
   background: linear-gradient(120deg, #67e8f9, #22d3ee 45%, #f472b6);
-  box-shadow: 0 10px 30px rgba(34, 211, 238, 0.35);
+  box-shadow: 0 10px 28px rgba(34, 211, 238, 0.34);
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.12s ease;
 }
@@ -401,7 +464,7 @@ html, body {
 .quick-toggles {
   display: flex;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .pill-btn {
@@ -423,6 +486,40 @@ html, body {
   flex: none;
 }
 
+/* PWA Install UI */
+.install-btn {
+  width: 100%;
+  margin-top: 10px;
+  appearance: none;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.12);
+  color: #a5f3fc;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.install-btn[hidden] {
+  display: none;
+}
+
+.ios-hint {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: #a5f3fc;
+  background: rgba(34, 211, 238, 0.09);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.ios-hint[hidden] {
+  display: none;
+}
+
 .ghost-btn {
   width: 100%;
   margin-top: 8px;
@@ -431,16 +528,27 @@ html, body {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 10px;
+  padding: 9px 8px;
   border-radius: 10px;
   cursor: pointer;
 }
 
+.ghost-btn.compact {
+  margin-top: 0;
+}
+
+.secondary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
 .howto {
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid rgba(148, 163, 184, 0.14);
   display: flex;
   flex-direction: column;
@@ -544,21 +652,53 @@ html, body {
   margin-top: 2px;
 }
 
-.new-best-badge {
-  display: inline-block;
+.result-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
   margin-top: 4px;
+}
+
+.new-best-badge,
+.challenge-result-badge {
+  display: inline-block;
   font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   padding: 3px 9px;
   border-radius: 999px;
+}
+
+.new-best-badge {
   background: rgba(251, 191, 36, 0.2);
   color: var(--gold);
   border: 1px solid rgba(251, 191, 36, 0.5);
 }
 
-.new-best-badge[hidden] {
+.challenge-result-badge {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.challenge-result-badge.is-miss {
+  background: rgba(244, 114, 182, 0.15);
+  color: #fbcfe8;
+  border-color: rgba(244, 114, 182, 0.4);
+}
+
+.new-best-badge[hidden],
+.challenge-result-badge[hidden] {
   display: none;
+}
+
+.final-seed {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--muted);
 }
 
 .build-chips {
@@ -566,7 +706,7 @@ html, body {
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .build-chip {
@@ -577,4 +717,90 @@ html, body {
   background: rgba(30, 41, 59, 0.85);
   border: 1px solid rgba(148, 163, 184, 0.22);
   color: #cbd5e1;
+}
+
+.share-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.share-btn {
+  appearance: none;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(15, 23, 42, 0.82);
+  color: #cffafe;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 10px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+
+.share-btn:active {
+  transform: scale(0.97);
+  background: rgba(34, 211, 238, 0.18);
+}
+
+.share-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Global Toast */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  max-width: calc(100vw - 28px);
+}
+
+.app-toast[hidden] {
+  display: none;
+}
+
+.app-toast-action {
+  appearance: none;
+  border: none;
+  background: var(--cyan);
+  color: #061019;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.app-toast-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.app-toast-action[hidden],
+.app-toast-close[hidden] {
+  display: none;
 }

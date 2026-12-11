@@ -4,6 +4,8 @@
   const STORAGE_KEY = 'aether_slash_v1';
   const Audio = window.AetherAudio;
   const Upgrades = window.AetherUpgrades;
+  const PWA = window.AetherPWA;
+  const Share = window.AetherShare;
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -13,6 +15,7 @@
     hudScore: document.getElementById('hud-score'),
     hudShields: document.getElementById('hud-shields'),
     hudWave: document.getElementById('hud-wave'),
+    hudSeed: document.getElementById('hud-seed'),
     hudCombo: document.getElementById('hud-combo'),
     muteBtn: document.getElementById('mute-btn'),
     pauseBtn: document.getElementById('pause-btn'),
@@ -24,6 +27,9 @@
     overdriveLabel: document.getElementById('overdrive-label'),
 
     titleOverlay: document.getElementById('title-overlay'),
+    challengeBanner: document.getElementById('challenge-banner'),
+    challengeBannerText: document.getElementById('challenge-banner-text'),
+    clearChallengeBtn: document.getElementById('clear-challenge-btn'),
     titleBestScore: document.getElementById('title-best-score'),
     titleBestWave: document.getElementById('title-best-wave'),
     startBtn: document.getElementById('start-btn'),
@@ -35,6 +41,7 @@
     upgradeList: document.getElementById('upgrade-list'),
 
     pauseOverlay: document.getElementById('pause-overlay'),
+    pauseSeedEyebrow: document.getElementById('pause-seed-eyebrow'),
     resumeBtn: document.getElementById('resume-btn'),
     pauseAimBtn: document.getElementById('pause-aim-btn'),
     pauseMuteBtn: document.getElementById('pause-mute-btn'),
@@ -44,17 +51,26 @@
     gameoverEyebrow: document.getElementById('gameover-eyebrow'),
     finalScore: document.getElementById('final-score'),
     newBestBadge: document.getElementById('new-best-badge'),
+    challengeResultBadge: document.getElementById('challenge-result-badge'),
+    finalSeed: document.getElementById('final-seed'),
     finalWave: document.getElementById('final-wave'),
     finalCombo: document.getElementById('final-combo'),
     finalKills: document.getElementById('final-kills'),
     finalBuild: document.getElementById('final-build'),
+    sharePosterBtn: document.getElementById('share-poster-btn'),
+    copySeedBtn: document.getElementById('copy-seed-btn'),
     retryBtn: document.getElementById('retry-btn'),
+    retrySameSeedBtn: document.getElementById('retry-same-seed-btn'),
     homeBtn: document.getElementById('home-btn'),
   };
 
   // Persistent meta
   let meta = loadMeta();
   Audio.setMuted(meta.muted);
+
+  // Incoming ?seed= challenge state
+  let activeChallenge = Share.parseChallengeParams();
+  let lastRunSummary = null;
 
   function loadMeta() {
     try {
@@ -114,7 +130,6 @@
     hue: Math.random() < 0.5 ? '#22d3ee' : '#f472b6',
   }));
 
-  // Visual FX shared (also runs subtly on title)
   let ripples = [];
   let bgTime = 0;
 
@@ -123,8 +138,17 @@
     if (ripples.length > 9) ripples.shift();
   }
 
-  function createRun() {
+  function createRun(options = {}) {
+    const seed = Share.sanitizeSeed(options.seed) || Share.generateSeed();
+    const targetScore = Number(options.targetScore) > 0 ? Math.floor(options.targetScore) : 0;
+    const isChallenge = Boolean(options.isChallenge);
+
     return {
+      seed,
+      targetScore,
+      isChallenge,
+      rng: Share.createRng(seed),
+
       score: 0,
       wave: 1,
       kills: 0,
@@ -197,7 +221,11 @@
     };
   }
 
-  // Geometry helpers
+  // Deterministic gameplay RNG shortcut
+  function rng() {
+    return run && run.rng ? run.rng() : Math.random();
+  }
+
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
@@ -297,7 +325,7 @@
     return { points, bounceMarkers };
   }
 
-  // Spawning & Wave design
+  // Spawning & Wave design (deterministic with seeded rng)
   function startWave(waveNum) {
     run.wave = waveNum;
     run.spawnQueue = [];
@@ -314,12 +342,14 @@
       spawnBoss(waveNum);
     } else {
       run.waveBannerText = `WAVE ${waveNum}`;
-      run.waveBannerSub = waveNum === 1 ? 'SLICE THEM ALL' : 'THREAT ESCALATING';
+      run.waveBannerSub = waveNum === 1
+        ? (run.isChallenge ? `CHALLENGE SEED #${run.seed}` : 'SLICE THEM ALL')
+        : 'THREAT ESCALATING';
       run.waveBannerTimer = 1.6;
 
       const totalCount = Math.min(26, 5 + waveNum * 2 + Math.floor(waveNum * 0.6));
       for (let i = 0; i < totalCount; i++) {
-        const r = Math.random();
+        const r = rng();
         let type = 'drifter';
         if (waveNum >= 5 && r < 0.2) type = 'shielder';
         else if (waveNum >= 3 && r < 0.44) type = 'splitter';
@@ -336,8 +366,8 @@
     const py = run.player.y;
     for (let tries = 0; tries < 18; tries++) {
       const margin = 42;
-      const x = margin + Math.random() * (W - margin * 2);
-      const y = 78 + Math.random() * (H - 135);
+      const x = margin + rng() * (W - margin * 2);
+      const y = 78 + rng() * (H - 135);
       if (Math.hypot(x - px, y - py) > Math.min(W, H) * 0.34) {
         return { x, y };
       }
@@ -354,10 +384,10 @@
       y,
       vx: 0,
       vy: 0,
-      angle: Math.random() * Math.PI * 2,
+      angle: rng() * Math.PI * 2,
       spawnAnim: 0.45,
       hitFlash: 0,
-      shootTimer: 1.3 + Math.random() * 1.4,
+      shootTimer: 1.3 + rng() * 1.4,
       aiming: false,
       aimAngle: 0,
       charge: 0,
@@ -383,7 +413,7 @@
         speed: 55 + waveNum * 3,
         color: '#fbbf24',
         score: 160,
-        shootTimer: 1.1 + Math.random() * 1.2,
+        shootTimer: 1.1 + rng() * 1.2,
       };
     }
     if (type === 'splitter') {
@@ -409,7 +439,6 @@
         score: 65,
       };
     }
-    // shielder
     return {
       ...base,
       radius: 18,
@@ -417,7 +446,7 @@
       maxHp: 155 * hpScale,
       speed: 64 + waveNum * 3,
       color: '#34d399',
-      shieldAngle: Math.random() * Math.PI * 2,
+      shieldAngle: rng() * Math.PI * 2,
       score: 220,
     };
   }
@@ -444,15 +473,13 @@
       hitFlash: 0,
       patternTimer: 1.6,
       patternStep: 0,
-      laserTimer: 0,
-      laserAngle: 0,
       score: 1500 * tier,
     };
     run.enemies.push(boss);
     addRipple(boss.x, boss.y, 26, 260, '#fb7185');
   }
 
-  // FX Helpers
+  // Visual FX Helpers (cosmetic Math.random is fine)
   function spawnParticles(x, y, color, count, speedMin = 60, speedMax = 260) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -502,13 +529,11 @@
   function damageEnemy(enemy, amount, hitAngle, source = 'dash') {
     if (enemy.hp <= 0) return false;
 
-    // Shielder directional block (bypassed by Overdrive, lightning, echo, nova, or rear/side hit)
     if (enemy.type === 'shielder' && source === 'dash' && !isOverdrive()) {
       const incomingAngle = Math.atan2(run.player.y - enemy.y, run.player.x - enemy.x);
       let diff = Math.abs(incomingAngle - enemy.shieldAngle) % (Math.PI * 2);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
       if (diff < 1.08) {
-        // Blocked front shield
         Audio.playBounce();
         addRingFx(enemy.x, enemy.y, 44, '#34d399', 3);
         addPopup(enemy.x, enemy.y - 20, 'SHIELDED', '#6ee7b7', 12);
@@ -518,13 +543,11 @@
       }
     }
 
-    // Boss rotating shield arcs (2 opposite arcs of 65deg each; Overdrive or gaps break through)
     if (enemy.type === 'boss' && source === 'dash' && !isOverdrive()) {
       const incoming = Math.atan2(run.player.y - enemy.y, run.player.x - enemy.x);
       let diff = ((incoming - enemy.shieldAngle) % Math.PI + Math.PI) % Math.PI;
       if (diff > Math.PI / 2) diff = Math.PI - diff;
       if (diff < 0.42) {
-        // Partial armor block: still takes 35% chip damage so it never feels frustrating
         amount *= 0.35;
         addPopup(enemy.x, enemy.y - 44, 'ARMOR!', '#fda4af', 12);
       }
@@ -579,25 +602,23 @@
     addRingFx(enemy.x, enemy.y, enemy.type === 'boss' ? 180 : 58, enemy.color, enemy.type === 'boss' ? 5 : 2.5);
     addRipple(enemy.x, enemy.y, enemy.type === 'boss' ? 28 : 13, enemy.type === 'boss' ? 280 : 145, enemy.color);
 
-    // Popups
     if (enemy.type === 'boss') {
       addPopup(enemy.x, enemy.y - 20, 'WARDEN DESTROYED!', '#fde047', 19);
     } else if (source === 'dash' && run.player.dashBounceCount > 0 && run.player.dashKills === 1) {
       addPopup(enemy.x, enemy.y - 16, `BANK SHOT +${pts}`, '#fbbf24', 14);
     } else if (source === 'dash' && run.player.dashKills === 2) {
-      addPopup(enemy.x, enemy.y - 16, `DOUBLE SLICE!`, '#22d3ee', 15);
+      addPopup(enemy.x, enemy.y - 16, 'DOUBLE SLICE!', '#22d3ee', 15);
     } else if (source === 'dash' && run.player.dashKills === 3) {
-      addPopup(enemy.x, enemy.y - 16, `TRIPLE SLICE!`, '#f472b6', 16);
+      addPopup(enemy.x, enemy.y - 16, 'TRIPLE SLICE!', '#f472b6', 16);
     } else if (source === 'dash' && run.player.dashKills >= 4) {
       addPopup(enemy.x, enemy.y - 16, `GODLIKE x${run.player.dashKills}!`, '#fde047', 17);
     } else {
       addPopup(enemy.x, enemy.y - 12, `+${pts}`, '#e2e8f0', 12);
     }
 
-    // Splitter spawns 3 mini shards
     if (enemy.type === 'splitter') {
       for (let i = 0; i < 3; i++) {
-        const a = (Math.PI * 2 * i) / 3 + Math.random() * 0.4;
+        const a = (Math.PI * 2 * i) / 3 + rng() * 0.4;
         const shard = createEnemy('shard', enemy.x + Math.cos(a) * 16, enemy.y + Math.sin(a) * 16, run.wave);
         shard.vx = Math.cos(a) * 170;
         shard.vy = Math.sin(a) * 170;
@@ -605,7 +626,6 @@
       }
     }
 
-    // Upgrade: Chain Lightning
     const lightLv = getLv('lightning');
     if (lightLv > 0 && source !== 'lightning') {
       const range = 150 + lightLv * 28;
@@ -625,7 +645,6 @@
       }
     }
 
-    // Upgrade: Shockwave Nova on multi-kill
     const novaLv = getLv('nova');
     if (novaLv > 0 && source === 'dash' && run.player.dashKills >= 2) {
       const rad = 115 + novaLv * 26;
@@ -659,7 +678,6 @@
     addRingFx(p.x, p.y, 180, '#fb7185', 5);
     addRipple(p.x, p.y, 24, 240, '#fb7185');
 
-    // Defensive knockback & bullet clear around player
     run.bullets = run.bullets.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) > 170);
     for (const e of run.enemies) {
       const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
@@ -676,7 +694,6 @@
     }
   }
 
-  // Dash launch
   function launchDash() {
     const p = run.player;
     const aim = run.aim;
@@ -713,7 +730,6 @@
       p.dashPath.push({ x: p.x, y: p.y });
     }
 
-    // Upgrade: Phantom Echo
     const echoLv = getLv('echo');
     if (echoLv > 0 && p.dashPath.length >= 2) {
       run.echoes.push({
@@ -724,7 +740,6 @@
       });
     }
 
-    // Upgrade: Singularity Vortex
     const vortexLv = getLv('vortex');
     if (vortexLv > 0) {
       run.vortices.push({
@@ -740,11 +755,9 @@
     p.dashPath = [];
   }
 
-  // Update simulation
   function update(rawDt) {
     bgTime += rawDt;
 
-    // Update ambient ripples even on title
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
       rp.radius += (rp.maxRadius * 2.5) * rawDt;
@@ -776,7 +789,6 @@
     const p = run.player;
     const chronoLv = getLv('chrono');
 
-    // Bullet-time calculation
     let timeScale = 1;
     if (run.aim.active && p.focus > 0.02) {
       timeScale = Math.max(0.08, 0.17 - chronoLv * 0.025);
@@ -790,7 +802,6 @@
 
     const dt = rawDt * timeScale;
 
-    // Timers
     if (run.waveBannerTimer > 0) run.waveBannerTimer -= rawDt;
     if (run.flashAlpha > 0) run.flashAlpha = Math.max(0, run.flashAlpha - rawDt * 1.4);
     if (run.shake > 0) run.shake = Math.max(0, run.shake - rawDt * 34);
@@ -834,11 +845,10 @@
     const maxY = H - PAD - p.radius;
 
     if (p.dashTimer > 0) {
-      p.dashTimer -= rawDt; // dash runs in real time for snappy feel!
+      p.dashTimer -= rawDt;
       p.x += p.vx * rawDt;
       p.y += p.vy * rawDt;
 
-      // Wall bounce
       let bounced = false;
       if (p.x < minX) {
         p.x = minX;
@@ -863,7 +873,7 @@
       if (bounced) {
         p.dashBouncesLeft -= 1;
         p.dashBounceCount += 1;
-        p.dashHitIds.clear(); // can slice enemies again on bank shot!
+        p.dashHitIds.clear();
         p.angle = Math.atan2(p.vy, p.vx);
         p.dashPath.push({ x: p.x, y: p.y });
         p.dashTimer += 0.045;
@@ -872,7 +882,6 @@
         addRipple(p.x, p.y, 12, 120, '#fbbf24');
       }
 
-      // Swept slash collision against enemies
       const slashRad = getSlashRadius();
       const dashAng = Math.atan2(p.vy, p.vx);
       for (const e of run.enemies) {
@@ -884,7 +893,6 @@
         }
       }
 
-      // Swept slash collision against enemy bullets (slice or parry!)
       const parryLv = getLv('parry');
       for (let i = run.bullets.length - 1; i >= 0; i--) {
         const b = run.bullets[i];
@@ -915,7 +923,6 @@
         finishDash();
       }
     } else {
-      // Smooth inertia drift
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       const damp = Math.pow(0.06, dt);
@@ -929,12 +936,11 @@
       }
     }
 
-    // Player trail
     p.trail.push({ x: p.x, y: p.y, dash: p.dashTimer > 0, od: isOverdrive() });
     const maxTrail = p.dashTimer > 0 ? 18 : 10;
     while (p.trail.length > maxTrail) p.trail.shift();
 
-    // Update Echoes (delayed slash corridor)
+    // Update Echoes
     for (let i = run.echoes.length - 1; i >= 0; i--) {
       const ec = run.echoes[i];
       ec.timer -= dt;
@@ -944,9 +950,7 @@
           const a = ec.points[s];
           const b = ec.points[s + 1];
           const ang = Math.atan2(b.y - a.y, b.x - a.x);
-          const midX = (a.x + b.x) * 0.5;
-          const midY = (a.y + b.y) * 0.5;
-          addRipple(midX, midY, 10, 120, '#22d3ee');
+          addRipple((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 10, 120, '#22d3ee');
           for (const e of run.enemies) {
             if (e.hp <= 0) continue;
             const r = 26 + e.radius;
@@ -977,7 +981,7 @@
       if (v.timer <= 0) run.vortices.splice(i, 1);
     }
 
-    // Update Reflected Homing Bolts
+    // Update Reflected Bolts
     for (let i = run.playerBolts.length - 1; i >= 0; i--) {
       const pb = run.playerBolts[i];
       pb.life -= dt;
@@ -1028,7 +1032,7 @@
       const toPlayer = Math.atan2(dy, dx);
 
       if (e.type === 'boss') {
-        updateBoss(e, dt, dx, dy, dist, toPlayer);
+        updateBoss(e, dt, toPlayer);
       } else if (e.type === 'sniper') {
         const desired = 210;
         const moveDir = dist < desired - 30 ? -1 : (dist > desired + 45 ? 1 : 0);
@@ -1042,10 +1046,7 @@
           e.aimAngle = toPlayer;
         }
         if (e.aiming) {
-          // Track gently at start, lock in last 0.25s
-          if (e.shootTimer > 0.25) {
-            e.aimAngle = toPlayer;
-          }
+          if (e.shootTimer > 0.25) e.aimAngle = toPlayer;
           if (e.shootTimer <= 0) {
             e.aiming = false;
             e.shootTimer = Math.max(1.8, 2.7 - run.wave * 0.05);
@@ -1065,14 +1066,12 @@
       } else if (e.type === 'shielder') {
         e.vx += ((dx / dist) * e.speed - e.vx) * Math.min(1, dt * 3);
         e.vy += ((dy / dist) * e.speed - e.vy) * Math.min(1, dt * 3);
-        // Slowly rotate shield toward player
         let diff = toPlayer - e.shieldAngle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         e.shieldAngle += clamp(diff, -1.7 * dt, 1.7 * dt);
         e.angle = e.shieldAngle;
       } else {
-        // drifter, splitter, shard
         e.vx += ((dx / dist) * e.speed - e.vx) * Math.min(1, dt * 3.2);
         e.vy += ((dy / dist) * e.speed - e.vy) * Math.min(1, dt * 3.2);
         e.angle += (e.type === 'splitter' ? 1.8 : 2.4) * dt;
@@ -1081,13 +1080,12 @@
       e.x = clamp(e.x + e.vx * dt, PAD + e.radius, W - PAD - e.radius);
       e.y = clamp(e.y + e.vy * dt, PAD + e.radius, H - PAD - e.radius);
 
-      // Contact with player
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius - 3) {
         hurtPlayer();
       }
     }
 
-    // Soft enemy separation so clusters look crisp
+    // Soft enemy separation
     for (let i = 0; i < run.enemies.length; i++) {
       for (let j = i + 1; j < run.enemies.length; j++) {
         const a = run.enemies[i];
@@ -1169,12 +1167,11 @@
     updateHud();
   }
 
-  function updateBoss(boss, dt, dx, dy, dist, toPlayer) {
+  function updateBoss(boss, dt, toPlayer) {
     const phase2 = boss.hp < boss.maxHp * 0.5;
     boss.angle += (phase2 ? 1.5 : 0.9) * dt;
     boss.shieldAngle -= (phase2 ? 1.4 : 0.85) * dt;
 
-    // Gentle orbital movement around arena center-top
     const tx = W * 0.5 + Math.cos(bgTime * 0.7) * Math.min(110, W * 0.24);
     const ty = Math.min(H * 0.34, 210) + Math.sin(bgTime * 1.1) * 42;
     boss.vx += ((tx - boss.x) * 1.4 - boss.vx) * Math.min(1, dt * 2.5);
@@ -1184,9 +1181,8 @@
     if (boss.patternTimer <= 0) {
       boss.patternStep = (boss.patternStep + 1) % 3;
       if (boss.patternStep === 0) {
-        // Radial orb burst
         const count = phase2 ? 12 : 8;
-        const offset = Math.random() * Math.PI;
+        const offset = rng() * Math.PI;
         for (let k = 0; k < count; k++) {
           const a = offset + (Math.PI * 2 * k) / count;
           run.bullets.push({
@@ -1203,7 +1199,6 @@
         addRingFx(boss.x, boss.y, 90, '#fb7185', 3);
         boss.patternTimer = phase2 ? 1.7 : 2.2;
       } else if (boss.patternStep === 1) {
-        // Aimed 3-way fan toward player
         const spread = 0.24;
         for (let k = -1; k <= 1; k++) {
           const a = toPlayer + k * spread;
@@ -1220,7 +1215,6 @@
         Audio.playEnemyShot();
         boss.patternTimer = phase2 ? 1.5 : 2.0;
       } else {
-        // Summon 2 fast shards if arena isn't crowded
         if (run.enemies.length < 6) {
           for (let s = -1; s <= 1; s += 2) {
             const m = createEnemy('drifter', boss.x + s * 56, boss.y + 30, run.wave);
@@ -1239,14 +1233,12 @@
   function render() {
     ctx.save();
 
-    // Screen shake
     if (run && run.shake > 0.3 && mode === 'playing') {
       const sx = (Math.random() - 0.5) * run.shake;
       const sy = (Math.random() - 0.5) * run.shake;
       ctx.translate(sx, sy);
     }
 
-    // Deep space background
     ctx.fillStyle = '#07090f';
     ctx.fillRect(-20, -20, W + 40, H + 40);
 
@@ -1263,7 +1255,6 @@
       return;
     }
 
-    // Subtle bullet-time vignette
     if (run.aim.active && run.player.focus > 0.02) {
       const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.22, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
       grad.addColorStop(0, 'rgba(7, 9, 15, 0)');
@@ -1272,12 +1263,10 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Arena border glow
     ctx.strokeStyle = isOverdrive() ? 'rgba(251, 191, 36, 0.45)' : 'rgba(34, 211, 238, 0.18)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(PAD, PAD, W - PAD * 2, H - PAD * 2);
 
-    // Vortices
     for (const v of run.vortices) {
       const t = v.timer / v.maxTimer;
       ctx.save();
@@ -1294,7 +1283,6 @@
       ctx.restore();
     }
 
-    // Echo paths
     for (const ec of run.echoes) {
       const t = 1 - ec.timer / ec.maxTimer;
       ctx.save();
@@ -1311,12 +1299,10 @@
       ctx.restore();
     }
 
-    // Trajectory laser preview + lock-on target rings
     if (run.aim.active && run.aim.power >= 0.14) {
       drawTrajectoryPreview();
     }
 
-    // Shockwave rings
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const rg of run.rings) {
@@ -1330,12 +1316,10 @@
     }
     ctx.restore();
 
-    // Enemies
     for (const e of run.enemies) {
       drawEnemy(e);
     }
 
-    // Enemy Bullets
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const b of run.bullets) {
@@ -1356,7 +1340,6 @@
       ctx.fill();
     }
 
-    // Reflected Player Homing Bolts
     for (const pb of run.playerBolts) {
       ctx.fillStyle = '#34d399';
       ctx.beginPath();
@@ -1369,10 +1352,8 @@
     }
     ctx.restore();
 
-    // Player Trail & Ship
     drawPlayer();
 
-    // Lightning bolts
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const b of run.boltsFx) {
@@ -1392,7 +1373,6 @@
       ctx.stroke();
     }
 
-    // Katana slash flashes
     for (const sl of run.slashes) {
       const a = sl.life / sl.maxLife;
       ctx.save();
@@ -1410,7 +1390,6 @@
       ctx.restore();
     }
 
-    // Particles
     for (const pt of run.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
@@ -1420,7 +1399,6 @@
     }
     ctx.restore();
 
-    // Floating Popups
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1433,7 +1411,6 @@
     }
     ctx.restore();
 
-    // First-time subtle hint on Wave 1
     if (run.wave === 1 && run.dashesDone < 2 && !run.aim.active) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -1446,7 +1423,6 @@
       ctx.restore();
     }
 
-    // Wave Banner
     if (run.waveBannerTimer > 0) {
       const alpha = Math.min(1, run.waveBannerTimer * 1.6);
       ctx.save();
@@ -1463,7 +1439,6 @@
       ctx.restore();
     }
 
-    // Screen flash
     if (run.flashAlpha > 0) {
       ctx.fillStyle = run.flashColor;
       ctx.globalAlpha = run.flashAlpha;
@@ -1544,7 +1519,6 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Laser path
     ctx.setLineDash([8, 7]);
     ctx.lineDashOffset = -bgTime * 48;
     ctx.strokeStyle = isOverdrive() ? 'rgba(251, 191, 36, 0.85)' : 'rgba(34, 211, 238, 0.8)';
@@ -1557,7 +1531,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Bounce diamonds
     for (const bm of bounceMarkers) {
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath();
@@ -1565,7 +1538,6 @@
       ctx.fill();
     }
 
-    // Lock-on target rings on enemies intersecting predicted path
     const slashR = getSlashRadius();
     for (const e of run.enemies) {
       if (e.hp <= 0 || e.spawnAnim > 0.25) continue;
@@ -1586,7 +1558,6 @@
       }
     }
 
-    // Subtle touch anchor feedback
     ctx.strokeStyle = 'rgba(248, 250, 252, 0.24)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1604,7 +1575,6 @@
     const p = run.player;
     const od = isOverdrive();
 
-    // Ribbon trail
     if (p.trail.length > 1) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -1624,7 +1594,6 @@
       ctx.restore();
     }
 
-    // Focus gauge ring around ship while aiming or recharging
     if (run.aim.active || p.focus < 0.99) {
       ctx.save();
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
@@ -1640,7 +1609,6 @@
       ctx.restore();
     }
 
-    // Ship silhouette
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.angle);
@@ -1649,14 +1617,12 @@
       ctx.globalAlpha = 0.45;
     }
 
-    // Outer glow
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = od ? 'rgba(251, 191, 36, 0.28)' : 'rgba(34, 211, 238, 0.25)';
     ctx.beginPath();
     ctx.arc(0, 0, p.dashTimer > 0 ? 24 : 18, 0, Math.PI * 2);
     ctx.fill();
 
-    // Blade body
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = od ? '#fde047' : '#f8fafc';
     ctx.beginPath();
@@ -1683,14 +1649,12 @@
     ctx.save();
     ctx.translate(e.x, e.y);
 
-    // Spawn scale-in
     const scale = e.spawnAnim > 0 ? 1 - e.spawnAnim / (e.type === 'boss' ? 0.9 : 0.45) : 1;
     if (scale < 1) {
       ctx.globalAlpha = Math.max(0.15, scale);
       ctx.scale(0.3 + scale * 0.7, 0.3 + scale * 0.7);
     }
 
-    // Sniper laser sightline
     if (e.type === 'sniper' && e.aiming) {
       ctx.save();
       ctx.strokeStyle = e.shootTimer < 0.25 ? 'rgba(251, 113, 133, 0.85)' : 'rgba(251, 191, 36, 0.42)';
@@ -1706,7 +1670,6 @@
     const fillColor = e.hitFlash > 0 ? '#ffffff' : e.color;
 
     if (e.type === 'boss') {
-      // Rotating outer armor arcs
       ctx.save();
       ctx.rotate(e.shieldAngle);
       ctx.strokeStyle = '#fda4af';
@@ -1719,7 +1682,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Octagon core
       ctx.rotate(e.angle);
       ctx.fillStyle = fillColor;
       ctx.strokeStyle = '#fff1f2';
@@ -1770,7 +1732,6 @@
       drawPolygon(5, e.radius * 0.88);
       ctx.fill();
 
-      // Glowing front shield arc
       ctx.rotate(e.shieldAngle);
       ctx.strokeStyle = '#a7f3d0';
       ctx.lineWidth = 4.5;
@@ -1780,7 +1741,6 @@
       ctx.stroke();
     }
 
-    // Mini HP bar if damaged (non-boss)
     if (e.type !== 'boss' && e.hp < e.maxHp) {
       const bw = e.radius * 1.9;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
@@ -1821,10 +1781,33 @@
     ui.titleBestWave.textContent = String(meta.bestWave);
   }
 
+  function syncChallengeBanner() {
+    if (activeChallenge && activeChallenge.hasChallenge) {
+      ui.challengeBanner.hidden = false;
+      const targetPart = activeChallenge.targetScore > 0
+        ? ` · 목표 ${activeChallenge.targetScore.toLocaleString()}점`
+        : '';
+      ui.challengeBannerText.textContent = `시드 #${activeChallenge.seed}${targetPart}`;
+      ui.startBtn.textContent = '도전 시작';
+    } else {
+      ui.challengeBanner.hidden = true;
+      ui.startBtn.textContent = 'PLAY';
+    }
+  }
+
   function updateHud() {
     if (!run) return;
     ui.hudScore.textContent = run.score.toLocaleString();
     ui.hudWave.textContent = `WAVE ${run.wave}`;
+
+    if (run.isChallenge) {
+      ui.hudSeed.hidden = false;
+      ui.hudSeed.textContent = run.targetScore > 0
+        ? `#${run.seed} · 목표 ${run.targetScore.toLocaleString()}`
+        : `SEED #${run.seed}`;
+    } else {
+      ui.hudSeed.hidden = true;
+    }
 
     if (run.combo >= 2) {
       ui.hudCombo.hidden = false;
@@ -1833,7 +1816,6 @@
       ui.hudCombo.hidden = true;
     }
 
-    // Shields
     const p = run.player;
     if (ui.hudShields.childElementCount !== p.maxShields) {
       ui.hudShields.innerHTML = Array.from({ length: p.maxShields }, () => '<span class="shield-pip"></span>').join('');
@@ -1842,7 +1824,6 @@
       el.classList.toggle('is-on', idx < p.shields);
     });
 
-    // Boss bar
     const boss = run.enemies.find((e) => e.type === 'boss');
     if (boss) {
       ui.bossBar.hidden = false;
@@ -1852,21 +1833,21 @@
       ui.bossBar.hidden = true;
     }
 
-    // Overdrive bar
     ui.overdriveFill.style.width = `${clamp(run.overdrive, 0, 100)}%`;
     ui.overdriveBar.classList.toggle('is-active', isOverdrive());
     ui.overdriveLabel.textContent = isOverdrive() ? 'OVERDRIVE ACTIVE' : 'OVERDRIVE';
   }
 
-  function startNewRun() {
+  function startNewRun(options = {}) {
     Audio.unlock();
-    run = createRun();
+    run = createRun(options);
     mode = 'playing';
     ui.titleOverlay.hidden = true;
     ui.gameoverOverlay.hidden = true;
     ui.pauseOverlay.hidden = true;
     ui.upgradeOverlay.hidden = true;
     ui.hud.hidden = false;
+    PWA.setWakeLock(true);
     startWave(1);
   }
 
@@ -1876,7 +1857,7 @@
     Audio.playWaveClear();
 
     ui.upgradeEyebrow.textContent = `WAVE ${run.wave} CLEAR`;
-    const choices = Upgrades.pickChoices(run.levels, 3);
+    const choices = Upgrades.pickChoices(run.levels, 3, run.rng);
     ui.upgradeList.innerHTML = '';
 
     choices.forEach((u) => {
@@ -1921,6 +1902,7 @@
     mode = 'gameover';
     run.aim.active = false;
     ui.hud.hidden = true;
+    PWA.setWakeLock(false);
 
     const isNewBest = run.score > meta.bestScore;
     if (run.score > meta.bestScore) meta.bestScore = run.score;
@@ -1929,26 +1911,50 @@
     saveMeta();
     syncTitleStats();
 
+    const build = Object.entries(run.levels)
+      .map(([id, lv]) => {
+        const u = Upgrades.getById(id);
+        return u ? { id, name: u.name, lv, accent: u.accent } : null;
+      })
+      .filter(Boolean);
+
+    lastRunSummary = {
+      seed: run.seed,
+      targetScore: run.targetScore,
+      score: run.score,
+      wave: run.wave,
+      maxCombo: run.maxCombo,
+      kills: run.kills,
+      isNewBest,
+      build,
+    };
+
     ui.finalScore.textContent = run.score.toLocaleString();
     ui.newBestBadge.hidden = !isNewBest;
+    ui.finalSeed.textContent = `SEED #${run.seed}`;
     ui.finalWave.textContent = String(run.wave);
     ui.finalCombo.textContent = `x${run.maxCombo}`;
     ui.finalKills.textContent = String(run.kills);
 
-    const buildEntries = Object.entries(run.levels);
-    ui.finalBuild.innerHTML = buildEntries.length
-      ? buildEntries
-          .map(([id, lv]) => {
-            const u = Upgrades.getById(id);
-            return u ? `<span class="build-chip">${u.name} Lv.${lv}</span>` : '';
-          })
-          .join('')
-      : '';
+    if (run.targetScore > 0) {
+      const beat = run.score > run.targetScore;
+      ui.challengeResultBadge.hidden = false;
+      ui.challengeResultBadge.classList.toggle('is-miss', !beat);
+      ui.challengeResultBadge.textContent = beat
+        ? `도전 성공 (+${(run.score - run.targetScore).toLocaleString()})`
+        : `목표까지 -${(run.targetScore - run.score).toLocaleString()}`;
+    } else {
+      ui.challengeResultBadge.hidden = true;
+    }
+
+    ui.finalBuild.innerHTML = build
+      .map((item) => `<span class="build-chip">${item.name} Lv.${item.lv}</span>`)
+      .join('');
 
     ui.gameoverOverlay.hidden = false;
   }
 
-  // Pointer Controls (One-Thumb anywhere on canvas)
+  // Pointer Controls
   function updateAimVector() {
     const aim = run.aim;
     const rawDx = aim.currX - aim.startX;
@@ -2023,20 +2029,68 @@
     syncToggleLabels();
   }
 
-  ui.startBtn.addEventListener('click', startNewRun);
-  ui.retryBtn.addEventListener('click', startNewRun);
-  ui.restartFromPauseBtn.addEventListener('click', startNewRun);
+  ui.startBtn.addEventListener('click', () => {
+    if (activeChallenge && activeChallenge.hasChallenge) {
+      startNewRun({
+        seed: activeChallenge.seed,
+        targetScore: activeChallenge.targetScore,
+        isChallenge: true,
+      });
+    } else {
+      startNewRun();
+    }
+  });
+
+  ui.clearChallengeBtn.addEventListener('click', () => {
+    activeChallenge = { hasChallenge: false, seed: '', targetScore: 0 };
+    syncChallengeBanner();
+    try {
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch {
+      // ignore history errors on file://
+    }
+    PWA.showToast('일반 랜덤 플레이로 전환했어요.');
+  });
+
+  ui.retryBtn.addEventListener('click', () => startNewRun());
+
+  ui.retrySameSeedBtn.addEventListener('click', () => {
+    if (!lastRunSummary) {
+      startNewRun();
+      return;
+    }
+    startNewRun({
+      seed: lastRunSummary.seed,
+      targetScore: lastRunSummary.targetScore || lastRunSummary.score,
+      isChallenge: true,
+    });
+  });
+
+  ui.restartFromPauseBtn.addEventListener('click', () => {
+    if (run && run.isChallenge) {
+      startNewRun({ seed: run.seed, targetScore: run.targetScore, isChallenge: true });
+    } else {
+      startNewRun();
+    }
+  });
+
   ui.homeBtn.addEventListener('click', () => {
     mode = 'title';
+    PWA.setWakeLock(false);
     ui.gameoverOverlay.hidden = true;
     ui.hud.hidden = true;
     ui.titleOverlay.hidden = false;
+    syncChallengeBanner();
   });
 
   ui.pauseBtn.addEventListener('click', () => {
     if (mode !== 'playing') return;
     mode = 'paused';
-    if (run) run.aim.active = false;
+    if (run) {
+      run.aim.active = false;
+      ui.pauseSeedEyebrow.textContent = `PAUSED // SEED #${run.seed}`;
+    }
+    PWA.setWakeLock(false);
     ui.pauseOverlay.hidden = false;
   });
 
@@ -2044,6 +2098,37 @@
     if (mode !== 'paused') return;
     ui.pauseOverlay.hidden = true;
     mode = 'playing';
+    PWA.setWakeLock(true);
+  });
+
+  ui.sharePosterBtn.addEventListener('click', async () => {
+    if (!lastRunSummary) return;
+    ui.sharePosterBtn.disabled = true;
+    const prevLabel = ui.sharePosterBtn.textContent;
+    ui.sharePosterBtn.textContent = '생성 중...';
+    try {
+      const outcome = await Share.sharePoster(lastRunSummary);
+      if (outcome === 'shared') {
+        PWA.showToast('결과 포스터를 공유했어요.');
+      } else if (outcome === 'downloaded') {
+        PWA.showToast('결과 포스터 PNG를 저장했어요.');
+      } else if (outcome === 'error') {
+        PWA.showToast('포스터를 만들지 못했어요.');
+      }
+    } finally {
+      ui.sharePosterBtn.disabled = false;
+      ui.sharePosterBtn.textContent = prevLabel;
+    }
+  });
+
+  ui.copySeedBtn.addEventListener('click', async () => {
+    if (!lastRunSummary) return;
+    const res = await Share.copyChallengeLink(lastRunSummary.seed, lastRunSummary.score);
+    if (res.ok) {
+      PWA.showToast(`도전 링크 복사 완료 (#${lastRunSummary.seed})`);
+    } else {
+      PWA.showToast('복사에 실패했어요. 브라우저 권한을 확인해 주세요.');
+    }
   });
 
   ui.muteBtn.addEventListener('click', toggleMute);
@@ -2052,23 +2137,22 @@
   ui.aimModeBtn.addEventListener('click', toggleAimMode);
   ui.pauseAimBtn.addEventListener('click', toggleAimMode);
 
-  // Auto-pause if tab goes hidden
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode === 'playing') {
       mode = 'paused';
-      if (run) run.aim.active = false;
+      if (run) {
+        run.aim.active = false;
+        ui.pauseSeedEyebrow.textContent = `PAUSED // SEED #${run.seed}`;
+      }
+      PWA.setWakeLock(false);
       ui.pauseOverlay.hidden = false;
     }
   });
 
-  // Service worker
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-
-  // Main Loop
+  // Init
   syncToggleLabels();
   syncTitleStats();
+  syncChallengeBanner();
 
   let lastTs = performance.now();
   function frame(now) {
